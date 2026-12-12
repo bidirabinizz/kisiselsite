@@ -15,7 +15,6 @@ export default async function ProjectsPage({ params }: ProjectsPageProps) {
 
   const sozluk = await sozlukGetir(dogrulanmisDil);
 
-  // Veritabanından projeleri çekiyoruz
   const dbProjeler = await projeleriGetir(false);
   const projelerKaynagi = dbProjeler.map((p) => ({
     id: p.id!,
@@ -30,18 +29,16 @@ export default async function ProjectsPage({ params }: ProjectsPageProps) {
   }));
 
   return (
-    <div className="flex flex-col gap-10 py-6">
-      {/* Sayfa Başlığı */}
-      <div className="text-center flex flex-col gap-2">
-        <span className="text-xs font-semibold text-accent tracking-wider uppercase font-mono">
+    <div className="flex flex-col gap-10 pt-6">
+      <div className="flex flex-col gap-2">
+        <p className="text-xs font-mono text-muted uppercase tracking-wider">
           {sozluk.projects.subtitle}
-        </span>
-        <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight leading-tight text-foreground">
+        </p>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">
           {sozluk.projects.title}
         </h1>
       </div>
 
-      {/* Projeler Izgarası */}
       <ProjelerIzgarasi projeler={projelerKaynagi} sozluk={sozluk} />
     </div>
   );

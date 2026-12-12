@@ -20,9 +20,60 @@ export interface Proje {
   created_at?: string;
 }
 
+const VARSAYILAN_PROJELER: Proje[] = [
+  {
+    id: 'akilli-tarim-istasyonu',
+    title_tr: 'Akıllı Tarım & Toprak Analiz İstasyonu',
+    title_en: 'Smart Agriculture & Soil Analysis Station',
+    description_tr:
+      'Tarla veya seralardan sıcaklık, nem, toprak mineralleri gibi verileri gerçek zamanlı okuyup hücresel ağ üzerinden buluta aktaran ve web paneli üzerinden grafiklerle sunan IoT sistemi.\n\nÖzel tasarlanmış PCB, düşük güç tüketimli ESP32 uyku modları ve MQTT broker entegrasyonu ile güneş enerjisiyle aylarca kesintisiz çalışacak şekilde geliştirildi.',
+    description_en:
+      'An IoT system that reads real-time data such as temperature, humidity, and soil minerals from fields or greenhouses, transfers it to the cloud via cellular network, and presents it with charts on a web dashboard.\n\nEngineered with custom PCB design, low-power ESP32 deep-sleep cycles, and MQTT broker integration for months of solar-powered operation.',
+    category: 'iot',
+    tags: ['ESP32', 'MQTT', 'React', 'Node.js', 'MongoDB'],
+    github_url: 'https://github.com/bidirabinizz',
+    live_url: '',
+    visible: true,
+    status: 'completed',
+    image_url: '',
+  },
+  {
+    id: 'sanal-borsa-portali',
+    title_tr: 'Sanal Borsa & Portföy Takip Portalı',
+    title_en: 'Virtual Exchange & Portfolio Tracking Portal',
+    description_tr:
+      'Kripto para ve borsa verilerini anlık WebSocket bağlantısıyla takip eden, kullanıcıların sanal bakiye ile işlem yapıp performans analizi alabildikleri kapsamlı web platformu.\n\nYüksek trafikli emir defteri güncellemeleri, düşük gecikmeli grafik akışı ve PostgreSQL tabanlı işlem geçmişi mimarisi ile tasarlandı.',
+    description_en:
+      'A comprehensive web platform where users can follow cryptocurrency and stock data in real-time with WebSockets, trade using virtual balances, and analyze their performance.\n\nBuilt with low-latency chart streaming, high-frequency order updates, and a PostgreSQL-backed transaction ledger.',
+    category: 'web',
+    tags: ['Next.js', 'TypeScript', 'Tailwind CSS', 'Fastify', 'PostgreSQL'],
+    github_url: 'https://github.com/bidirabinizz',
+    live_url: '',
+    visible: true,
+    status: 'completed',
+    image_url: '',
+  },
+  {
+    id: 'endustriyel-cihaz-yonetimi',
+    title_tr: 'Endüstriyel Cihaz Yönetim Paneli (IIoT)',
+    title_en: 'Industrial Device Management Panel (IIoT)',
+    description_tr:
+      'Fabrika ortamındaki makine durumlarını izleyen, arıza tahminlemesi yapan ve yöneticilere anlık push bildirimleri gönderen yüksek güvenlikli endüstriyel arayüz.\n\nGo tabanlı telemetri toplama servisi, InfluxDB zaman serisi depolama ve Docker konteyner orkestrasyonu ile uçtan uca kurgulandı.',
+    description_en:
+      'A highly secure industrial interface that monitors machine statuses in factory environments, predicts failures, and sends real-time push notifications to managers.\n\nArchitected end-to-end with a Go telemetry ingestion service, InfluxDB time-series storage, and Docker containerization.',
+    category: 'iot',
+    tags: ['Next.js', 'Go', 'InfluxDB', 'Docker', 'Tailwind CSS'],
+    github_url: 'https://github.com/bidirabinizz',
+    live_url: '',
+    visible: true,
+    status: 'in_progress',
+    image_url: '',
+  },
+];
+
 export async function adminGiris(sifre: string) {
   const adminSifre = process.env.ADMIN_PASSWORD;
-  if (sifre === adminSifre) {
+  if (adminSifre && sifre === adminSifre) {
     const cerezKutusu = await cookies();
     cerezKutusu.set('admin_session', 'authenticated', {
       httpOnly: true,
@@ -47,6 +98,10 @@ export async function adminGirisKontrol() {
 }
 
 export async function projeleriGetir(hepsi: boolean = false): Promise<Proje[]> {
+  if (!supabase) {
+    return VARSAYILAN_PROJELER;
+  }
+
   try {
     let sorgu = supabase
       .from('projects')
@@ -60,12 +115,13 @@ export async function projeleriGetir(hepsi: boolean = false): Promise<Proje[]> {
     const { data, error } = await sorgu;
     if (error) {
       console.error('Projeleri çekerken veritabanı hatası:', error);
-      return [];
+      return VARSAYILAN_PROJELER;
     }
-    return (data as Proje[]) || [];
+    const sonuc = (data as Proje[]) || [];
+    return sonuc.length > 0 ? sonuc : (hepsi ? [] : VARSAYILAN_PROJELER);
   } catch (err) {
     console.error('Projeleri çekerken beklenmedik hata:', err);
-    return [];
+    return VARSAYILAN_PROJELER;
   }
 }
 
@@ -73,6 +129,9 @@ export async function projeEkle(proje: Omit<Proje, 'id' | 'created_at'>) {
   const yetkiliMi = await adminGirisKontrol();
   if (!yetkiliMi) {
     return { success: false, error: 'Yetkisiz erişim. Lütfen giriş yapın.' };
+  }
+  if (!supabase) {
+    return { success: false, error: 'Veritabanı bağlantısı yapılandırılmamış.' };
   }
 
   try {
@@ -90,8 +149,9 @@ export async function projeEkle(proje: Omit<Proje, 'id' | 'created_at'>) {
     revalidatePath('/[lang]', 'layout');
     revalidatePath('/[lang]/projeler');
     return { success: true, data };
-  } catch (err: any) {
-    return { success: false, error: err.message };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Bilinmeyen hata';
+    return { success: false, error: message };
   }
 }
 
@@ -99,6 +159,9 @@ export async function projeGuncelle(id: string, proje: Partial<Proje>) {
   const yetkiliMi = await adminGirisKontrol();
   if (!yetkiliMi) {
     return { success: false, error: 'Yetkisiz erişim. Lütfen giriş yapın.' };
+  }
+  if (!supabase) {
+    return { success: false, error: 'Veritabanı bağlantısı yapılandırılmamış.' };
   }
 
   try {
@@ -117,8 +180,9 @@ export async function projeGuncelle(id: string, proje: Partial<Proje>) {
     revalidatePath('/[lang]', 'layout');
     revalidatePath('/[lang]/projeler');
     return { success: true, data };
-  } catch (err: any) {
-    return { success: false, error: err.message };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Bilinmeyen hata';
+    return { success: false, error: message };
   }
 }
 
@@ -126,6 +190,9 @@ export async function projeSil(id: string) {
   const yetkiliMi = await adminGirisKontrol();
   if (!yetkiliMi) {
     return { success: false, error: 'Yetkisiz erişim. Lütfen giriş yapın.' };
+  }
+  if (!supabase) {
+    return { success: false, error: 'Veritabanı bağlantısı yapılandırılmamış.' };
   }
 
   try {
@@ -143,12 +210,19 @@ export async function projeSil(id: string) {
     revalidatePath('/[lang]', 'layout');
     revalidatePath('/[lang]/projeler');
     return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err.message };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Bilinmeyen hata';
+    return { success: false, error: message };
   }
 }
 
 export async function projeGetir(id: string): Promise<Proje | null> {
+  const yerelProje = VARSAYILAN_PROJELER.find((p) => p.id === id) || null;
+
+  if (!supabase) {
+    return yerelProje;
+  }
+
   try {
     const { data, error } = await supabase
       .from('projects')
@@ -157,13 +231,10 @@ export async function projeGetir(id: string): Promise<Proje | null> {
       .single();
 
     if (error) {
-      console.error('Proje detayını çekerken veritabanı hatası:', error);
-      return null;
+      return yerelProje;
     }
-    return data as Proje;
-  } catch (err) {
-    console.error('Proje detayını çekerken beklenmedik hata:', err);
-    return null;
+    return (data as Proje) || yerelProje;
+  } catch {
+    return yerelProje;
   }
 }
-
